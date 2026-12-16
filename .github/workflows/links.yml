@@ -3,7 +3,7 @@ name: links
 # Every outbound link on the site, once a week.
 on:
   schedule:
-    - cron: '0 7 * * 1'
+    - cron: "0 7 * * 1"
   workflow_dispatch:
 
 permissions:
