@@ -4,10 +4,12 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    # Majors come as their own PRs, so one breaking bump cannot hold up the rest.
+    # Majors come as their own PRs, so one breaking bump cannot hold up the rest. So does
+    # three, which is still 0.x and breaks things in minors.
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+        exclude-patterns: [three]
 
   - package-ecosystem: github-actions
     directory: /

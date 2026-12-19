@@ -18,7 +18,8 @@
     "test:links": "playwright test --grep @network"
   },
   "dependencies": {
-    "astro": "^7.5.1"
+    "astro": "^7.5.1",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
