@@ -1,5 +1,18 @@
 import * as THREE from 'three';
-import { lerp } from './terrain.js';
+import {
+  backZ,
+  beach,
+  C,
+  edgeZ,
+  groundY,
+  lerp,
+  noise,
+  rng,
+  shoreZ,
+  TRAIL_END,
+  TRAIL_START,
+  trailZ,
+} from './terrain.js';
 
 export const COL = {
   white: '#ffffff',
@@ -387,4 +400,188 @@ export function walker() {
   ];
   for (const q of [b, head, ...legs, ...arms]) fuse(q);
   return Object.assign(g, { body: b, legs, arms, head });
+}
+
+function instanced(scene, geo, material, list, shadow = true) {
+  const m = new THREE.InstancedMesh(geo, material, list.length),
+    o = new THREE.Object3D();
+  list.forEach((i, n) => {
+    o.position.set(i.x, i.y, i.z);
+    o.rotation.set(i.rx || 0, i.r || 0, 0);
+    o.scale.set(i.s, i.s * (i.h || 1), i.s);
+    o.updateMatrix();
+    m.setMatrixAt(n, o.matrix);
+    if (i.c) m.setColorAt(n, i.c);
+  });
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  m.frustumCulled = false;
+  scene.add(m);
+  return m;
+}
+const tint = () => new THREE.MeshLambertMaterial({ color: '#fff', flatShading: true });
+
+function blades() {
+  const p = [];
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.05,
+      r = 0.22,
+      l = 0.3 + (i % 3) * 0.16,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    p.push(
+      c * r - s * 0.09,
+      -0.5,
+      s * r + c * 0.09,
+      c * r + s * 0.09,
+      -0.5,
+      s * r - c * 0.09,
+      c * (r + l),
+      0.25 + (i % 2) * 0.25,
+      s * (r + l),
+    );
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+export function scatter(scene, stops, lite) {
+  const r = rng(7),
+    near = (x, z) => stops.some((s) => Math.abs(x - s.x) < 9.5 && z > s.z - 7 && z < s.z + 9);
+  const trunks = [],
+    crowns = [],
+    tufts = [],
+    flowers = [],
+    rocks = [],
+    posts = [],
+    stripes = [];
+  const greens = ['#2f7d66', '#3f8d68', '#276c5e'].map(C),
+    grass = ['#8cbf74', '#b7d28a', '#5fa070'].map(C),
+    petals = ['#a99be0', '#ffffff', '#f4d44a', '#ee9bb8'].map(C),
+    stone = ['#a3abae', '#8a949a', '#bcc1bd'].map(C);
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  for (let i = 0; i < 120; i++) {
+    const x = -90 + r() * 470,
+      z = trailZ(x) - (x < 75 ? 34 : 14) - r() ** 1.2 * 46;
+    if (x < 46 || near(x, z) || (beach(x) > 0.3 && z > trailZ(x) - 20)) continue;
+    const y = groundY(x, z),
+      s = 0.8 + r() * 0.9,
+      h = 3 + r() * 1.8;
+    trunks.push({ x, y: y + (h * s) / 2 - 0.2, z, s, h, c: C(COL.wood) });
+    crowns.push(
+      { x, y: y + (h + 0.35) * s, z, s: s * 2, h: 0.42, r: r() * 6, c: pick(greens) },
+      {
+        x: x + (r() - 0.5) * 2 * s,
+        y: y + (h - 0.35) * s,
+        z: z + (r() - 0.5) * 2 * s,
+        s: s * 1.3,
+        h: 0.45,
+        r: r() * 6,
+        c: pick(greens),
+      },
+    );
+  }
+  for (let i = 0; i < (lite ? 1100 : 2200); i++) {
+    const x = -70 + r() * 400,
+      tz = trailZ(x),
+      z = r() < 0.4 ? tz + 1.4 + r() * (edgeZ(x) - tz - 1.7) : tz - 1.4 - r() ** 1.5 * 26;
+    if (beach(x) > 0.25) continue;
+    const y = groundY(x, z),
+      f = noise(x * 0.16, z * 0.2);
+    if (f > 0.62 && r() < 0.4)
+      flowers.push({
+        x,
+        y: y + 0.3,
+        z,
+        s: 0.13 + r() * 0.08,
+        h: 1,
+        r: r() * 6,
+        c: f > 0.68 ? petals[0] : pick(petals),
+      });
+    else tufts.push({ x, y: y + 0.14, z, s: 0.22 + r() * 0.3, h: 1.5, r: r() * 6, c: pick(grass) });
+  }
+  for (let i = 0; i < 180; i++) {
+    const x = -90 + r() * 460,
+      sea = r() < 0.6,
+      z = sea
+        ? shoreZ(x) + r() * r() * 7 - 0.6
+        : trailZ(x) + (r() < 0.5 ? 2 + r() * 2.5 : -2.5 - r() * 22);
+    if ((sea && beach(x) > 0.1) || (!sea && near(x, z))) continue;
+    rocks.push({
+      x,
+      y: sea ? -0.1 : groundY(x, z),
+      z,
+      s: sea ? 0.5 + r() * 1.5 : 0.2 + r() * 0.5,
+      sea,
+      r: r() * 6,
+      rx: r() * 3,
+      c: sea ? C('#4a5562') : pick(stone),
+    });
+  }
+  // Low shrubs share the tree-crown mesh
+  for (let i = 0; i < 90; i++) {
+    const x = -80 + r() * 400,
+      z = trailZ(x) - 8 - r() * 26;
+    if (near(x, z) || beach(x) > 0.2) continue;
+    const s = 0.5 + r() * 0.7;
+    crowns.push({ x, y: groundY(x, z) + s * 0.25, z, s, h: 0.7, r: r() * 6, c: pick(greens) });
+  }
+  // Thickets along the back, where the walk ends on that side
+  const built = stops.flatMap((s) => s.solid);
+  for (let x = TRAIL_START; x < TRAIL_END; x += (lite ? 1.3 : 0.6) + r()) {
+    if (noise(x * 0.17, 17) < 0.3) continue;
+    const s = 0.35 + r() ** 2 * 0.9,
+      z = backZ(x) - 0.4 - s - r() * 2.4;
+    if (built.some(([bx, bz, a, b = a]) => Math.abs(x - bx) < a + s && Math.abs(z - bz) < b + s))
+      continue;
+    crowns.push({ x, y: groundY(x, z) + s * 0.2, z, s, h: 0.75, r: r() * 6, c: pick(greens) });
+  }
+  // Waymarks: wooden posts with the green and blue stripes of the coastal trail
+  for (let x = -40; x < TRAIL_END; x += 13) {
+    const z = trailZ(x) + 1.7,
+      y = groundY(x, z);
+    posts.push({ x, y: y + 0.5, z, s: 1, c: C('#6f6a64') });
+    stripes.push(
+      { x, y: y + 0.86, z, s: 1, c: C('#3fa078') },
+      { x, y: y + 0.72, z, s: 1, c: C('#1f62c4') },
+    );
+  }
+  instanced(scene, new THREE.CylinderGeometry(0.13, 0.22, 1, 6), tint(), trunks);
+  instanced(scene, new THREE.IcosahedronGeometry(1, 1), tint(), crowns);
+  const two = () => {
+    const m = tint();
+    m.side = THREE.DoubleSide;
+    return m;
+  };
+  instanced(scene, blades(), two(), tufts, false);
+  instanced(
+    scene,
+    new THREE.CircleGeometry(1, 5).rotateX(-Math.PI / 2 + 0.35),
+    two(),
+    flowers,
+    false,
+  );
+  instanced(
+    scene,
+    new THREE.CircleGeometry(0.36, 5).rotateX(-Math.PI / 2 + 0.35),
+    new THREE.MeshLambertMaterial({ color: '#e8b52a' }),
+    flowers.map((f) => ({ ...f, y: f.y + 0.02, c: null })),
+    false,
+  );
+  instanced(
+    scene,
+    new THREE.ConeGeometry(0.03, 1, 3),
+    new THREE.MeshLambertMaterial({ color: '#5fa070' }),
+    flowers.map((f) => ({ x: f.x, y: f.y - 0.16, z: f.z, s: 0.36, c: null })),
+    false,
+  );
+  instanced(scene, new THREE.IcosahedronGeometry(1, 0), tint(), rocks);
+  instanced(scene, new THREE.BoxGeometry(0.2, 1.1, 0.2), tint(), posts);
+  instanced(scene, new THREE.BoxGeometry(0.23, 0.12, 0.23), tint(), stripes, false);
+  return [
+    ...rocks.filter((k) => !k.sea && k.s > 0.28).map((k) => [k.x, k.z, k.s * 0.85]),
+    ...posts.map((k) => [k.x, k.z, 0.14]),
+  ];
 }
