@@ -585,3 +585,212 @@ export function scatter(scene, stops, lite) {
     ...posts.map((k) => [k.x, k.z, 0.14]),
   ];
 }
+
+function stork() {
+  const g = new THREE.Group();
+  const body = ball(g, 0.5, COL.white, 0, 1.5, 0);
+  body.scale.set(1.3, 0.8, 0.8);
+  box(g, 0.7, 0.3, 0.7, COL.dark, -0.5, 1.45, 0);
+  const neck = new THREE.Group();
+  neck.position.set(0.5, 1.7, 0);
+  g.add(neck);
+  cyl(neck, 0.09, 0.16, 0.9, COL.white, 0.12, 0.35, 0, 6).rotation.z = -0.3;
+  ball(neck, 0.2, COL.white, 0.28, 0.85, 0);
+  const beak = mesh(new THREE.ConeGeometry(0.08, 0.8, 5), '#e0456a', 0.72, 0.78, 0, neck);
+  beak.rotation.z = -1.75;
+  for (const s of [-1, 1]) cyl(g, 0.04, 0.04, 1.2, '#e0456a', 0, 0.6, s * 0.16, 5);
+  fuse(neck);
+  fuse(g);
+  g.neck = neck;
+  return g;
+}
+
+export function seaLife(scene) {
+  const storks = [];
+  for (const [x, off, h, r] of [
+    [40, 15, 7.6, 2.4],
+    [108, 14, 8.4, 2.6],
+    [185, 15, 7.2, 2.4],
+    [262, 17, 9, 2.7],
+    [312, 40, 6, 3],
+  ]) {
+    const z = shoreZ(x) + off - 4,
+      g = new THREE.Group();
+    g.position.set(x, 0, z);
+    scene.add(g);
+    let y = -1.5;
+    const rr = rng(Math.floor(x * 13)),
+      cs = ['#46515e', '#65717d', '#8a959e', '#74808b', '#a8b1b5', '#939da2'];
+    for (let i = 0; i < 6; i++) {
+      const hh = (h + 1.5) / 6,
+        k = 1 - i * 0.08;
+      const m = cyl(
+        g,
+        r * k * 0.95,
+        r * (k + 0.05),
+        hh,
+        cs[i],
+        (rr() - 0.5) * 0.4,
+        y + hh / 2,
+        (rr() - 0.5) * 0.4,
+        8,
+      );
+      m.rotation.y = rr() * 3;
+      y += hh;
+    }
+    cyl(g, 1.0, 0.65, 0.5, '#8b8474', 0, h + 0.2, 0, 9);
+    fuse(g);
+    const s = stork();
+    s.position.set(0, h + 0.4, 0);
+    s.rotation.y = 2.2 + rr() * 2;
+    g.add(s);
+    storks.push(s);
+    if (h > 7) {
+      const s2 = stork();
+      s2.position.set(0.4, h + 0.35, 0.6);
+      s2.scale.setScalar(0.7);
+      s2.rotation.y = 0.4;
+      g.add(s2);
+      storks.push(s2);
+    }
+  }
+  const boats = [
+    [70, 60, COL.red],
+    [168, 48, COL.cobalt],
+    [240, 62, COL.yellow],
+  ].map(([x, z, c]) => {
+    const b = new THREE.Group();
+    b.position.set(x, 0, z);
+    scene.add(b);
+    const hull = mesh(new THREE.CylinderGeometry(1.5, 0.9, 1.4, 4, 1), c, 0, 0.3, 0, b);
+    hull.scale.set(2.2, 1, 1);
+    hull.geometry.rotateY(Math.PI / 4);
+    box(b, 4.4, 0.2, 2.2, COL.white, 0, 1.05, 0);
+    box(b, 1.5, 1.5, 1.3, COL.white, -0.7, 1.8, 0);
+    box(b, 1.2, 0.5, 1.4, glow, -0.6, 2.1, 0);
+    cyl(b, 0.06, 0.06, 3, COL.wood, 0.7, 2.6, 0, 5);
+    for (const x of [-1.6, 0, 1.6])
+      cyl(b, 0.16, 0.16, 0.12, COL.white, x, 0.7, 1.12, 8).rotation.x = Math.PI / 2;
+    fuse(b);
+    return b;
+  });
+  const wing = new THREE.BufferGeometry();
+  wing.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([0, 0, -0.25, 0, 0, 0.25, 0, 0.1, 1.5], 3),
+  );
+  wing.setIndex([0, 1, 2]);
+  wing.computeVertexNormals();
+  const wm = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }),
+    gulls = [];
+  for (let i = 0; i < 5; i++) {
+    const g = new THREE.Group(),
+      a = new THREE.Mesh(wing, wm),
+      b = new THREE.Mesh(wing, wm);
+    b.scale.z = -1;
+    g.add(a, b);
+    const bd = ball(g, 0.16, wm, 0, 0, 0, 0);
+    bd.scale.x = 2.4;
+    bd.castShadow = false;
+    g.scale.setScalar(0.8);
+    g.userData = {
+      a,
+      b,
+      p: i * 1.7,
+      r: 9 + (i % 4) * 5,
+      h: 11 + (i % 5) * 1.8,
+      v: 0.16 + (i % 3) * 0.05,
+    };
+    scene.add(g);
+    gulls.push(g);
+  }
+  const clouds = [],
+    r = rng(31),
+    cm = new THREE.MeshLambertMaterial({
+      color: '#fff',
+      flatShading: true,
+      fog: false,
+      transparent: true,
+      opacity: 0.9,
+    });
+  for (let i = 0; i < 15; i++) {
+    const g = new THREE.Group();
+    for (let k = 0; k < 5; k++) {
+      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(4 + r() * 4, 1), cm);
+      b.position.set((k - 2) * 5.5, r() * 2, r() * 4);
+      b.scale.y = 0.42;
+      g.add(b);
+    }
+    g.position.set(-60 + i * 34, 46 + r() * 26, -120 + r() * 330);
+    g.scale.setScalar(0.7 + r() * 0.7);
+    if (Math.abs(g.position.z) < 40) g.position.z += 90;
+    scene.add(g);
+    clouds.push(g);
+  }
+  return (t, dt, px, night) => {
+    storks.forEach((s, i) => {
+      s.neck.rotation.z = Math.sin(t * 0.7 + i * 2) > 0.8 ? -0.5 * Math.sin(t * 9) ** 2 : 0;
+    });
+    boats.forEach((b, i) => {
+      b.position.y = Math.sin(t * 0.9 + i) * 0.18;
+      b.rotation.x = Math.sin(t * 0.7 + i) * 0.06;
+      b.rotation.z = Math.sin(t * 0.8 + i * 2) * 0.05;
+    });
+    wm.color.setScalar(lerp(1, 0.45, night));
+    cm.opacity = lerp(0.9, 0.35, night);
+    for (const g of gulls) {
+      const u = g.userData,
+        a = t * u.v + u.p;
+      g.position.set(px + 34 + Math.cos(a) * u.r * 1.5, u.h, 24 + Math.sin(a) * u.r * 0.8);
+      g.rotation.y = -a - Math.PI / 2;
+      const f = Math.sin(t * 5 + u.p * 3) * 0.45 * (Math.sin(t * 0.6 + u.p) > -0.2 ? 1 : 0.15);
+      u.a.rotation.x = -f;
+      u.b.rotation.x = f;
+    }
+    for (const c of clouds) {
+      c.position.x += dt * 0.35;
+      if (c.position.x > 480) c.position.x = -120;
+    }
+  };
+}
+
+export function effects(scene, camera) {
+  const tweens = new Set(),
+    h = new THREE.Shape();
+  h.moveTo(0, -0.5);
+  h.bezierCurveTo(-0.9, 0.1, -0.45, 0.75, 0, 0.3);
+  h.bezierCurveTo(0.45, 0.75, 0.9, 0.1, 0, -0.5);
+  const geo = new THREE.ShapeGeometry(h),
+    red = new THREE.MeshBasicMaterial({ color: COL.red, side: THREE.DoubleSide });
+  const tween = (dur, fn, done) => {
+    tweens.add({ t: 0, dur, fn, done });
+  };
+  return {
+    tween,
+    later: (delay, fn) => tween(delay, () => {}, fn),
+    heart(p) {
+      const m = new THREE.Mesh(geo, red);
+      scene.add(m);
+      tween(
+        1.6,
+        (k) => {
+          m.position.set(p.x, p.y + 1.6 + k * 1.4, p.z);
+          m.scale.setScalar(0.5 * Math.min(1, k * 5) * (1 - k ** 4));
+          m.lookAt(camera.position);
+        },
+        () => scene.remove(m),
+      );
+    },
+    update(dt) {
+      for (const w of tweens) {
+        w.t += dt;
+        const k = Math.min(1, w.t / w.dur);
+        w.fn(k);
+        if (k === 1) {
+          tweens.delete(w);
+          w.done?.();
+        }
+      }
+    },
+  };
+}
