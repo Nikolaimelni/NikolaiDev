@@ -1,4 +1,4 @@
-// The places along the trail. Each returns { act, update } and draws itself into its own group.
+// The eight places along the trail. Each returns { act, update } and draws itself into its own group.
 import * as THREE from 'three';
 import { awning, ball, box, COL, cyl, fit, fuse, glow, house, mat, mesh, sign } from './props.js';
 import { C, clamp, groundY, lerp, trailZ } from './terrain.js';
@@ -756,6 +756,263 @@ const build = {
       },
     };
   },
+
+  // A web page in a browser window that keeps changing its width
+  reflow(g, w) {
+    const f = new THREE.Group();
+    f.position.set(0, 0.7, 0);
+    g.add(f);
+    const L = box(f, 0.25, 6.4, 0.7, COL.dark, 0, 2.6, 0),
+      R = box(f, 0.25, 6.4, 0.7, COL.dark, 0, 2.6, 0),
+      B = box(f, 1, 0.25, 0.7, COL.dark, 0, -0.45, 0),
+      T = box(f, 1, 0.8, 0.7, COL.dark, 0, 6.05, 0),
+      back = box(f, 1, 6.2, 0.06, '#eef2f5', 0, 2.65, -0.3),
+      address = box(f, 1, 0.4, 0.06, '#eef2f5', 0.6, 6.05, 0.36);
+    const buttons = [COL.red, COL.yellow, COL.green].map((c) => ball(f, 0.14, c, 0, 6.05, 0.36));
+
+    const line = (q, x, y, w) => q.fillRect(x, y, w, 12);
+    // Width, colour and what is printed on it. Every block is H high.
+    const H = 1.1;
+    const parts = [
+      [
+        2.2,
+        COL.cobalt,
+        (q, w, h) => {
+          q.textAlign = 'center';
+          q.textBaseline = 'middle';
+          fit(q, 'Hello!', w / 2, h / 2 + 3, w * 0.8, 60);
+        },
+      ],
+      [
+        1.4,
+        COL.sky,
+        (q, w, h) => {
+          q.beginPath();
+          q.arc(w * 0.74, h * 0.3, 11, 0, 7);
+          q.moveTo(8, h - 12);
+          q.lineTo(w * 0.36, h * 0.32);
+          q.lineTo(w * 0.56, h * 0.66);
+          q.lineTo(w * 0.7, h * 0.5);
+          q.lineTo(w - 8, h - 12);
+          q.fill();
+        },
+      ],
+      [
+        1.9,
+        COL.green,
+        (q, w) => {
+          line(q, 18, 24, w - 36);
+          line(q, 18, 48, w - 36);
+          line(q, 18, 72, w * 0.5);
+        },
+      ],
+      [
+        1.2,
+        COL.red,
+        (q, w, h) => {
+          q.beginPath();
+          q.moveTo(w * 0.34, h * 0.24);
+          q.lineTo(w * 0.76, h * 0.5);
+          q.lineTo(w * 0.34, h * 0.76);
+          q.fill();
+        },
+      ],
+      [
+        2.7,
+        '#8a7fd0',
+        (q, w, h) => {
+          q.fillRect(16, 18, h - 36, h - 36);
+          line(q, h, 28, w - h - 20);
+          line(q, h, 54, w - h - 60);
+        },
+      ],
+      [
+        1.5,
+        COL.pink,
+        (q, w, h) => {
+          q.textAlign = 'center';
+          q.textBaseline = 'middle';
+          fit(q, 'Buy', w / 2, h / 2 + 3, w * 0.8, 52);
+        },
+      ],
+      [
+        1.2,
+        COL.yellow,
+        (q, w, h) => {
+          q.fillStyle = COL.dark;
+          q.textAlign = 'center';
+          q.textBaseline = 'middle';
+          fit(q, '€9', w / 2, h / 2 + 3, w * 0.8, 52);
+        },
+      ],
+    ];
+    const blocks = parts.map(([w, c, print]) => {
+      const m = box(f, w, H, 0.55, c, 0, 0, 0.05);
+      const face = sign(
+        w,
+        H,
+        (q, W, h) => {
+          q.fillStyle = c;
+          q.fillRect(0, 0, W, h);
+          q.fillStyle = '#fff';
+          print(q, W, h);
+        },
+        96,
+      );
+      face.position.z = 0.28;
+      m.add(face);
+      return m;
+    });
+    // The rest of the page is plain text, as much of it as there is room for.
+    const text = Array.from({ length: 9 }, () => box(f, 1, 0.13, 0.06, '#b9c3cb', 0, 0, -0.24));
+
+    let W = 9.2,
+      cur = 9.2,
+      wait = 0;
+    // Two, three and four rows. A narrower frame would need more than its height holds.
+    const widths = [9.2, 6.4, 4.3, 6.4];
+    let n = 0;
+    const flip = () => {
+      wait = 0;
+      n = (n + 1) % 4;
+      W = widths[n];
+    };
+    const gap = 0.2;
+    const layout = (width) => {
+      let x = gap,
+        y = gap;
+      return parts.map(([w]) => {
+        if (x + w + gap > width + 0.001 && x > gap) {
+          x = gap;
+          y += H + gap;
+        }
+        const p = [x + w / 2 - width / 2, 5.6 - y - H / 2];
+        x += w + gap;
+        return p;
+      });
+    };
+    return {
+      act() {
+        flip();
+      },
+      update(dt) {
+        if (!w.calm) wait += dt;
+        if (wait > 4) flip();
+        cur = lerp(cur, W, 1 - Math.exp(-dt * 6));
+        L.position.x = -cur / 2 - 0.12;
+        R.position.x = cur / 2 + 0.12;
+        B.scale.x = T.scale.x = cur + 0.5;
+        back.scale.x = cur;
+        address.scale.x = cur - 1.6;
+        for (const [i, b] of buttons.entries()) b.position.x = -cur / 2 + 0.2 + i * 0.4;
+        const p = layout(cur),
+          e = 1 - Math.exp(-dt * 9);
+        for (const [i, b] of blocks.entries()) {
+          const d = Math.abs(b.position.y - p[i][1]) + Math.abs(b.position.x - p[i][0]);
+          const room = (cur - parts[i][0]) / 2;
+          b.position.x = clamp(lerp(b.position.x, p[i][0], e), -room, room);
+          b.position.y = lerp(b.position.y, p[i][1], e);
+          b.position.z = 0.05 + Math.min(0.9, d * 0.3);
+        }
+        const under = p.at(-1)[1] - H / 2 - 0.4;
+        for (const [i, t] of text.entries()) {
+          const w = (cur - gap * 2) * (i % 4 === 3 ? 0.55 : 1);
+          t.scale.x = w;
+          t.position.x = w / 2 - cur / 2 + gap;
+          t.position.y = under - i * 0.36;
+          t.visible = t.position.y > -0.1;
+        }
+      },
+    };
+  },
+
+  // Lighthouse: the end of the trail
+  contact(g, w) {
+    house(g, 5.6, 2.8, 3.4, COL.red, 4.4, 0, -1.4);
+    const T = new THREE.Group();
+    T.position.set(-1.4, 0, -2);
+    g.add(T);
+    cyl(T, 1.35, 1.9, 9.4, COL.white, 0, 4.2, 0, 16);
+    cyl(T, 1.88, 1.98, 1.3, COL.red, 0, 0.3, 0, 16);
+    cyl(T, 1.52, 1.6, 1.2, COL.red, 0, 5.4, 0, 16);
+    cyl(T, 1.95, 1.7, 0.35, COL.dark, 0, 9, 0, 16);
+    const lampM = new THREE.MeshBasicMaterial({ color: '#fff8d6' });
+    g.userData.lamp = [-1.4, 9.9, -2];
+    cyl(T, 0.95, 0.95, 1.5, lampM, 0, 9.9, 0, 12);
+    mesh(new THREE.ConeGeometry(1.35, 1.2, 16), COL.red, 0, 11.2, 0, T);
+    ball(T, 0.2, COL.yellow, 0, 11.9, 0);
+    for (let i = 0; i < 12; i++)
+      cyl(
+        T,
+        0.04,
+        0.04,
+        0.8,
+        COL.white,
+        Math.sin((i / 12) * 6.283) * 1.8,
+        9.5,
+        Math.cos((i / 12) * 6.283) * 1.8,
+        4,
+      );
+    box(T, 0.9, 1.9, 0.2, COL.dark, 0, 0.9, 1.88);
+    box(T, 0.5, 0.7, 0.2, glow, 0, 4.0, 1.62);
+    box(T, 0.5, 0.7, 0.2, glow, 0, 7.2, 1.44);
+    for (let i = 0; i < 6; i++)
+      box(
+        T,
+        0.06,
+        1.5,
+        0.06,
+        COL.dark,
+        Math.sin(i * 1.047) * 0.97,
+        9.9,
+        Math.cos(i * 1.047) * 0.97,
+      );
+    for (let i = 0; i < 3; i++)
+      box(T, 1.5 - i * 0.2, 0.16, 0.5, COL.grey, 0, 0.32 - i * 0.16, 2.1 + i * 0.35);
+    fuse(T);
+    const beams = new THREE.Group();
+    beams.position.y = 9.9;
+    T.add(beams);
+    const bm = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: { k: { value: 0 } },
+      vertexShader:
+        'varying float y;void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:
+        'uniform float k;varying float y;void main(){gl_FragColor=vec4(1.,.95,.75,pow(y,2.2)*k);}',
+    });
+    for (const s of [0, Math.PI]) {
+      const c = new THREE.ConeGeometry(4.6, 46, 20, 1, true);
+      c.translate(0, -23, 0);
+      c.rotateZ(Math.PI / 2);
+      const m = new THREE.Mesh(c, bm);
+      m.rotation.y = s;
+      m.frustumCulled = false;
+      m.raycast = () => {};
+      beams.add(m);
+    }
+    // "HI" in Morse
+    const morse = [1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0];
+    let m = -1;
+    return {
+      act() {
+        m = 0;
+      },
+      update(dt) {
+        let k = 0.06 + w.night() * 0.36;
+        if (m >= 0) {
+          m += dt * 5;
+          const i = Math.floor(m);
+          if (i >= morse.length) m = -1;
+          else k = morse[i] ? 0.9 : 0.0;
+        } else beams.rotation.y += dt * 0.55;
+        bm.uniforms.k.value = lerp(bm.uniforms.k.value, k, 1 - Math.exp(-dt * 22));
+      },
+    };
+  },
 };
 
 // What you cannot walk through, relative to each place: [x, z, radius] or [x, z, half width, half depth]
@@ -780,6 +1037,11 @@ const SOLID = {
   ],
   sendquest: [[0, -0.3, 4.75, 3.0]],
   longwalks: [[0, 0, 2.2]],
+  reflow: [[0, 0, 5.0, 0.5]],
+  contact: [
+    [-1.4, -2, 2.05],
+    [4.4, -1.4, 2.85, 1.75],
+  ],
 };
 
 // x is the place on the trail, hook is where its sign hangs: [x, y] from the middle of the place.
@@ -791,6 +1053,8 @@ export const STOPS = [
   { id: 'numfin', x: 104, hook: [0, 6.6] },
   { id: 'sendquest', x: 140, hook: [0, 5.2] },
   { id: 'longwalks', x: 174, hook: [0, 7.6] },
+  { id: 'reflow', x: 222, hook: [0, 7.8] },
+  { id: 'contact', x: 284, hook: [-1.4, 12.6], camera: [17, 6.4, 24.5], aim: 5.1 },
 ].map((s) => ({
   camera: [12, 5.4, 18.5],
   aim: 2.5,
