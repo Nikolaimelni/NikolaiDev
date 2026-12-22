@@ -1,9 +1,11 @@
 // The places along the trail. Each returns { act, update } and draws itself into its own group.
 import * as THREE from 'three';
 import { awning, ball, box, COL, cyl, fit, fuse, glow, house, mat, mesh, sign } from './props.js';
-import { C, groundY, lerp, trailZ } from './terrain.js';
+import { C, clamp, groundY, lerp, trailZ } from './terrain.js';
 
 const V = (x, y) => new THREE.Vector2(x, y);
+const PINS = [COL.red, COL.yellow, COL.cobalt, COL.green];
+const MAX_DOTS = 60;
 
 const glyphs = {
   N: [
@@ -533,6 +535,227 @@ const build = {
       },
     };
   },
+
+  // City map with quests to drop
+  sendquest(g, w) {
+    const slab = new THREE.Group();
+    slab.position.set(0, 1.5, -0.4);
+    slab.rotation.x = 0.42;
+    g.add(slab);
+    box(slab, 9.4, 0.35, 6.4, COL.wood, 0, -0.2, 0);
+    for (const [x, z, h] of [
+      [-4, 2.6, 1.2],
+      [4, 2.6, 1.2],
+      [-4, -2.6, 3.4],
+      [4, -2.6, 3.4],
+    ])
+      box(g, 0.25, h, 0.25, COL.wood, x, h / 2 - 0.3, z);
+    const map = sign(
+      9,
+      6,
+      (q, W, H) => {
+        q.fillStyle = '#eef2ec';
+        q.fillRect(0, 0, W, H);
+        q.save();
+        q.translate(W / 2, H / 2);
+        q.rotate(-0.12);
+        q.translate(-W / 2, -H / 2);
+        for (let i = -1; i < 13; i++)
+          for (let j = -1; j < 9; j++) {
+            const n = Math.abs(Math.sin(i * 12.9 + j * 78.2));
+            q.fillStyle = n > 0.85 ? '#b5dba8' : n > 0.5 ? '#d9e0e2' : '#cbd5d9';
+            q.fillRect(i * 74 + 6, j * 74 + 6, n > 0.7 ? 62 : 136, 62);
+          }
+        q.strokeStyle = '#fff';
+        q.lineWidth = 20;
+        q.beginPath();
+        q.moveTo(-60, 120);
+        q.lineTo(W + 60, 420);
+        q.moveTo(330, -60);
+        q.lineTo(520, H + 80);
+        q.stroke();
+        q.restore();
+        q.fillStyle = '#7cc6ea';
+        q.beginPath();
+        q.moveTo(0, H);
+        q.lineTo(0, H * 0.78);
+        q.bezierCurveTo(W * 0.3, H * 0.62, W * 0.55, H * 0.98, W, H * 0.8);
+        q.lineTo(W, H);
+        q.fill();
+      },
+      100,
+    );
+    map.rotation.x = -Math.PI / 2;
+    map.receiveShadow = true;
+    slab.add(map);
+    const head = new THREE.SphereGeometry(0.42, 14, 10),
+      cone = new THREE.ConeGeometry(0.33, 0.9, 14),
+      hole = new THREE.SphereGeometry(0.17, 8, 6);
+    cone.rotateX(Math.PI);
+    const pins = [],
+      dots = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.16, 0.06, 0.16),
+        new THREE.MeshLambertMaterial({ color: COL.dark, flatShading: true }),
+        MAX_DOTS,
+      ),
+      spot = new THREE.Matrix4();
+    dots.castShadow = dots.receiveShadow = true;
+    slab.add(dots);
+    let count = 0;
+    const drop = (x, z, inst) => {
+      if (pins.length > 6) slab.remove(pins.shift());
+      const p = new THREE.Group(),
+        c = PINS[++count % PINS.length];
+      mesh(cone, c, 0, 0.5, 0, p);
+      mesh(head, c, 0, 1.12, 0, p);
+      mesh(hole, '#fff', 0, 1.14, 0.34, p);
+      p.position.set(x, inst ? 0 : 9, z);
+      slab.add(p);
+      pins.push(p);
+      if (!inst)
+        w.fx.tween(0.9, (k) => {
+          const b = k < 0.6 ? 1 - (k / 0.6) ** 2 : 0.09 * Math.sin(((k - 0.6) / 0.4) * Math.PI);
+          p.position.y = b * 9;
+        });
+      let n = 0;
+      for (let i = 1; i < pins.length; i++) {
+        const a = pins[i - 1].position,
+          b = pins[i].position,
+          m = Math.min(12, Math.round(Math.hypot(a.x - b.x, a.z - b.z) / 0.45));
+        for (let k = 1; k < m && n < MAX_DOTS; k++) {
+          spot.makeTranslation(lerp(a.x, b.x, k / m), 0.05, lerp(a.z, b.z, k / m));
+          dots.setMatrixAt(n++, spot);
+        }
+      }
+      dots.count = n;
+      dots.instanceMatrix.needsUpdate = true;
+      dots.computeBoundingSphere();
+    };
+    drop(-3, 1.1, 1);
+    drop(-0.8, -1.4, 1);
+    drop(2.4, -0.3, 1);
+    map.userData.hit = (e) => {
+      const p = slab.worldToLocal(e.point.clone());
+      drop(clamp(p.x, -4.1, 4.1), clamp(p.z, -2.7, 2.7));
+    };
+    return {
+      act() {
+        drop((Math.random() - 0.5) * 7.6, (Math.random() - 0.5) * 4.4);
+      },
+    };
+  },
+
+  // The world, with the long trails on it
+  longwalks(g) {
+    cyl(g, 1.0, 1.5, 0.9, COL.wood, 0, 0.3, 0, 12);
+    const arc = mesh(new THREE.TorusGeometry(3.05, 0.09, 6, 40, Math.PI), COL.yellow, 0, 3.9, 0, g);
+    arc.rotation.z = Math.PI / 2 - 0.4;
+    cyl(g, 0.12, 0.12, 0.8, COL.yellow, 0, 0.9, 0, 6);
+    fuse(g);
+    const tilt = new THREE.Group();
+    tilt.position.y = 3.9;
+    tilt.rotation.z = -0.4;
+    g.add(tilt);
+    const s = new THREE.Group();
+    tilt.add(s);
+    mesh(new THREE.IcosahedronGeometry(2.7, 4), '#2a62c9', 0, 0, 0, s);
+    const pt = (lat, lon, r) => {
+      const a = (lat * Math.PI) / 180,
+        o = (lon * Math.PI) / 180;
+      return new THREE.Vector3(
+        Math.cos(a) * Math.cos(o) * r,
+        Math.sin(a) * r,
+        -Math.cos(a) * Math.sin(o) * r,
+      );
+    };
+    const cells = [];
+    LAND.split(' ').forEach((row, j) => {
+      const lat = 88 - j * 4;
+      row
+        .split('.')
+        .map((p) => parseInt(p, 36).toString(2).padStart(30, '0'))
+        .join('')
+        .split('')
+        .forEach((b, i) => {
+          if (b === '1') cells.push([lat, -178 + i * 4]);
+        });
+    });
+    const im = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.2, 0.2, 0.1),
+        new THREE.MeshLambertMaterial({ flatShading: true }),
+        cells.length,
+      ),
+      o = new THREE.Object3D();
+    cells.forEach(([la, lo], i) => {
+      o.position.copy(pt(la, lo, 2.72));
+      o.lookAt(0, 0, 0);
+      o.scale.set(Math.max(0.12, Math.cos((la * Math.PI) / 180)), 1, 1);
+      o.updateMatrix();
+      im.setMatrixAt(i, o.matrix);
+      im.setColorAt(
+        i,
+        C(Math.abs(la) > 62 ? '#f4f4ee' : Math.abs(la) < 30 && i % 3 ? '#d9c67a' : '#8dbb62'),
+      );
+    });
+    s.add(im);
+    const trails = [
+      [
+        [43.2, -1.2],
+        [42.6, -5],
+        [42.9, -8.5],
+      ],
+      [
+        [-34.4, 172.7],
+        [-39, 175.6],
+        [-41.3, 174],
+        [-46.6, 168.3],
+      ],
+      [
+        [34.6, -84.2],
+        [39.3, -77.7],
+        [45.9, -68.9],
+      ],
+      [
+        [32.6, -116.5],
+        [38, -119.5],
+        [44, -121.7],
+        [49, -120.8],
+      ],
+    ];
+    for (const t of trails) {
+      const c = new THREE.CatmullRomCurve3(t.map(([a, b]) => pt(a, b, 2.86)));
+      mesh(
+        new THREE.TubeGeometry(c, 16, 0.055, 5),
+        new THREE.MeshBasicMaterial({ color: COL.pink }),
+        0,
+        0,
+        0,
+        s,
+      );
+      for (const e of [t[0], t.at(-1)]) {
+        const q = pt(...e, 2.88);
+        mesh(
+          new THREE.SphereGeometry(0.1, 8, 6),
+          new THREE.MeshBasicMaterial({ color: COL.pink }),
+          q.x,
+          q.y,
+          q.z,
+          s,
+        );
+      }
+    }
+    let v = 0.12;
+    s.rotation.y = -2.9;
+    return {
+      act() {
+        v += 7;
+      },
+      update(dt) {
+        v = lerp(v, 0.12, 1 - Math.exp(-dt * 0.8));
+        s.rotation.y += v * dt;
+      },
+    };
+  },
 };
 
 // What you cannot walk through, relative to each place: [x, z, radius] or [x, z, half width, half depth]
@@ -555,6 +778,8 @@ const SOLID = {
     [0, 2.4, 0.15],
     [7, 1.9, 0.15],
   ],
+  sendquest: [[0, -0.3, 4.75, 3.0]],
+  longwalks: [[0, 0, 2.2]],
 };
 
 // x is the place on the trail, hook is where its sign hangs: [x, y] from the middle of the place.
@@ -564,6 +789,8 @@ export const STOPS = [
   { id: 'brainrocket', x: 40, hook: [0, 10], aim: 3.7 },
   { id: 'renumber', x: 72, hook: [0, 5.6] },
   { id: 'numfin', x: 104, hook: [0, 6.6] },
+  { id: 'sendquest', x: 140, hook: [0, 5.2] },
+  { id: 'longwalks', x: 174, hook: [0, 7.6] },
 ].map((s) => ({
   camera: [12, 5.4, 18.5],
   aim: 2.5,
@@ -586,3 +813,7 @@ export function buildStops(scene, world) {
     });
   }
 }
+// Land on a 4 degree grid, from 88°N down. A row is 90 cells from 180°W, one bit each,
+// written as three base-36 numbers of 30 bits.
+const LAND =
+  '0.0.0 0.0.0 e3.hqysjk.1vf9c wsg.hqnjeo.ddvmrk 1dkg.8ue22q.3buyv4 9zl3hi.4atqzv.gnbmyn jz6qu.3ws6wv.hra0hr 26nsi4.c1r.hra0gg 5m6n.5j3.hr9yy8 2t4v.8vo267.hra04g 1eke.dbhwxr.hra03k 1eke.niz.hr9zb4 1ek0.24fv.hr9u68 p9s.m67.hr9c00 cm8.2rzz.hr9b7k c9s.5m9n.hr9b7k 5xc.b8im.4fs3k0 1a8.b8im.25c1kw cg.b8j0.1p0w74 1w.b8j4.k4t1c v.5m9o.6bk f.dbgooo.z474 v.dbgoog.fg8w v.h7awv4.dts v.hhai8w.1fy8 f.hhai8w.1z4 f.h7awvc.bgg 7.h7awug.p34 7.fjdayw.2t1c 7.fjdaww.1egw 7.dbgiyo.1bb4 7.8vn08w.oy 6.0.0 6.0.4 e.0.0 c.0.0 0.0.0 0.0.0 0.0.0 0.0.0 0.0.0 0.0.0 0.0.0 0.0.0 0.0.0';
