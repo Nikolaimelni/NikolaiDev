@@ -93,6 +93,7 @@ test('reduced motion switches transitions off', async ({ page }) => {
     .getByRole('link', { name: 'Get in touch' })
     .evaluate((el) => getComputedStyle(el).transitionDuration.split(', ').map(Number.parseFloat));
   expect(durations.every((seconds) => seconds === 0)).toBe(true);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 test('nothing on the page loads from another site', async ({ page }) => {

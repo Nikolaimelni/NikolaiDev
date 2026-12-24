@@ -4,6 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import photo from '../assets/portrait.webp';
 import { profile } from '../data/profile';
 import { withBase } from '../lib/url';
+import Cat from './Cat.astro';
 
 const cvFile = `public${profile.links.cv}`;
 const cvSize = existsSync(cvFile) ? Math.round(statSync(cvFile).size / 1024) : null;
@@ -11,6 +12,11 @@ const cvSize = existsSync(cvFile) ? Math.round(statSync(cvFile).size / 1024) : n
 
 <header class="hero">
   <div class="intro">
+    <a class="walk" href={withBase('/3d/')}>
+      <Cat />
+      <span class="btn">Take a walk in 3D</span>
+    </a>
+
     <h1>
       <span class="name">I&rsquo;m <span class="accent">{profile.name}</span></span>
       {profile.headline}
@@ -55,6 +61,26 @@ const cvSize = existsSync(cvFile) ? Math.round(statSync(cvFile).size / 1024) : n
     display: flex;
     flex-direction: column;
     align-items: start;
+  }
+
+  .walk {
+    display: inline-flex;
+    align-items: end;
+    gap: 0.25rem;
+    margin-bottom: 1.5rem;
+    text-decoration: none;
+
+    .btn {
+      min-height: 3rem;
+      background: var(--tint-strong);
+      border: 2px solid var(--green);
+      font-size: var(--step-0);
+    }
+
+    &:hover .btn {
+      background: var(--green);
+      color: var(--on-green);
+    }
   }
 
   .name {
