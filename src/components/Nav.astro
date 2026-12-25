@@ -1,5 +1,6 @@
 ---
 import { profile } from '../data/profile';
+import { withBase } from '../lib/url';
 
 type Props = {
   showProjects: boolean;
@@ -66,6 +67,7 @@ const social = [
           ))
         }
       </ul>
+      <a class="walk" href={withBase('/3d/')}>3D<span class="wide"> version</span></a>
       <a class="btn primary cta" href="#contact">Get in touch</a>
     </div>
   </div>
@@ -174,6 +176,22 @@ const social = [
       width: 1.2rem;
       height: 1.2rem;
       fill: currentColor;
+    }
+  }
+
+  .walk {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+    white-space: pre;
+  }
+
+  .wide {
+    display: none;
+
+    @container (width >= 34rem) {
+      display: inline;
     }
   }
 
