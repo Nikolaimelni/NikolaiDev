@@ -108,8 +108,9 @@ const { projects } = Astro.props;
         if (i === current) dot.setAttribute('aria-current', 'true');
         else dot.removeAttribute('aria-current');
       }
-      prev.disabled = current === 0;
-      next.disabled = current >= count - 1;
+      // The disabled attribute would drop the keyboard focus to the top of the page.
+      prev.setAttribute('aria-disabled', String(current === 0));
+      next.setAttribute('aria-disabled', String(current >= count - 1));
       controls.hidden = count < 2;
     };
 
@@ -279,11 +280,11 @@ const { projects } = Astro.props;
       border-color var(--motion) ease,
       opacity var(--motion) ease;
 
-    &:hover:enabled {
+    &:hover:not([aria-disabled='true']) {
       border-color: var(--green);
     }
 
-    &:disabled {
+    &[aria-disabled='true'] {
       opacity: 0.35;
       cursor: default;
     }
@@ -319,7 +320,7 @@ const { projects } = Astro.props;
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
-    background: var(--line);
+    background: var(--edge);
     transition: background-color var(--motion) ease;
   }
 

@@ -20,11 +20,11 @@
   --tint-edge: light-dark(#5c8b6b, #3d7a55);
 
   --forest: light-dark(#1d4a36, #143726);
-  --forest-glow: light-dark(#275e41, #1c4732);
+  --forest-glow: light-dark(#1f4f37, #1c4732);
   --forest-deep: light-dark(#174030, #0f281c);
   --forest-ink: #f2f4f1;
   --forest-text: rgb(255 255 255 / 0.8);
-  --forest-muted: #a3b8ae;
+  --forest-muted: #b4c6bd;
   --forest-rule: rgb(255 255 255 / 0.1);
   --lime: #4ade80;
   --sky: #d9f1f8;

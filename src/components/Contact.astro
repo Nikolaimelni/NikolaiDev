@@ -58,8 +58,10 @@ import { profile } from '../data/profile';
   if (form && status && button) {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (button.hasAttribute('aria-disabled')) return;
 
-      button.disabled = true;
+      // The disabled attribute would drop the keyboard focus to the top of the page.
+      button.setAttribute('aria-disabled', 'true');
       status.dataset.state = 'pending';
       status.textContent = 'Sending…';
 
@@ -80,7 +82,7 @@ import { profile } from '../data/profile';
         status.dataset.state = 'error';
         status.textContent = `That did not go through. Write to ${form.dataset.email} instead and I will see it.`;
       } finally {
-        button.disabled = false;
+        button.removeAttribute('aria-disabled');
       }
     });
   }
@@ -139,7 +141,7 @@ import { profile } from '../data/profile';
     }
   }
 
-  button:disabled {
+  button[aria-disabled] {
     opacity: 0.6;
     cursor: progress;
   }

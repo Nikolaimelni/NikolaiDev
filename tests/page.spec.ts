@@ -143,3 +143,14 @@ test('the 404 page works', async ({ page }) => {
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('not here');
 });
+
+test('the carousel keeps the keyboard focus when it reaches the end', async ({ page }) => {
+  await page.goto('');
+  const next = page.getByRole('button', { name: 'Next projects' });
+  await next.focus();
+  while ((await next.getAttribute('aria-disabled')) === 'false') {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+  }
+  await expect(next).toBeFocused();
+});

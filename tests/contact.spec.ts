@@ -18,6 +18,7 @@ test('a sent message reports success and clears the form', async ({ page }) => {
 
   await expect(page.getByRole('status')).toContainText('Sent');
   await expect(page.locator('#name')).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeFocused();
 });
 
 test('an empty form never reaches formspree', async ({ page }) => {
